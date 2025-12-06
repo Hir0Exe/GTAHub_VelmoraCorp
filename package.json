@@ -1,0 +1,23 @@
+{
+  "name": "velmora-corp-bot",
+  "version": "1.0.0",
+  "description": "Bot de Discord para Velmora Corporation - GTA Hub",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node index.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "canvas": "^3.2.0",
+    "discord.js": "^14.13.0",
+    "dotenv": "^16.3.1",
+    "ini": "^2.0.0",
+    "node-cron": "^3.0.2"
+  },
+  "keywords": ["discord", "bot", "gta", "velmora"],
+  "author": "",
+  "license": "ISC"
+}
