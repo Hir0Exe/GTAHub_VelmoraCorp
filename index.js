@@ -613,18 +613,16 @@ if (!memberRoles.some(r => allowedRoles.includes(r))) {
          const grafitisData = loadIni(grafitisFile);
      
          const guild = interaction.guild;
-         const miembros = await guild.members.fetch(); // Obtener todos los miembros con sus apodos
+         const miembros = await guild.members.fetch();
      
          const users = new Map();
      
-         // 🔹 Inicializamos todos los usuarios de actividades
          for (const [id, data] of Object.entries(actividadesData)) {
              const actividades = parseInt(data.actividades || 0);
              const graffitis = parseInt(grafitisData[id]?.grafitis || 0);
              users.set(id, { actividades, graffitis });
          }
      
-         // 🔹 Aseguramos que los usuarios que solo tienen graffitis también estén
          for (const [id, data] of Object.entries(grafitisData)) {
              if (!users.has(id)) {
                  const actividades = parseInt(actividadesData[id]?.actividades || 0);
@@ -633,44 +631,120 @@ if (!memberRoles.some(r => allowedRoles.includes(r))) {
              }
          }
      
-         // 🔝 Top 3 actividades
+         // 🔝 Top 5 actividades
          const topActividades = [...users.entries()]
              .sort((a, b) => b[1].actividades - a[1].actividades)
-             .slice(0, 3);
+             .slice(0, 5);
      
-         // 🔝 Top 3 graffitis
-         const topGraffitis = [...users.entries()]
-             .sort((a, b) => b[1].graffitis - a[1].graffitis)
-             .slice(0, 3);
-     
-         // 🔹 Función para obtener el apodo
          const formatUser = (id) => {
              const miembro = miembros.get(id);
              return miembro ? miembro.displayName : `Usuario desconocido (${id})`;
          };
+
+         const medallas = ["🥇", "🥈", "🥉", "4️⃣", "5️⃣"];
      
          const formatActividades = topActividades.length
              ? topActividades
                    .map(
                        ([id, data], i) =>
-                           `**${i + 1}️⃣** ${formatUser(id)} — Actividades: **${data.actividades}** `
+                           `${medallas[i]} ${formatUser(id)} — Actividades: **${data.actividades}**`
                    )
                    .join("\n")
              : "Nadie tiene actividades registradas aún.";
      
-     
-     
-         // 🏆 Embed final
          const embed = new EmbedBuilder()
-             .setTitle("🏆 Ranking General")
+             .setTitle("🏆 Ranking Top 5")
              .setColor("Gold")
              .setThumbnail("https://cdn.discordapp.com/attachments/1428512024878518282/1428516414897131673/Logo_Velmora.png?ex=68f614d5&is=68f4c355&hm=732591e2be26d71e3381e98aa4c1e2a1ccb601111be3a86bdfc5d75ed5f2a529&")
              .addFields(
                  { name: "👑 Miembros con más actividades", value: formatActividades },
              )
+             .setFooter({ text: "Usa /rankingcompleto para ver el ranking completo" })
              .setTimestamp();
      
          await interaction.reply({ embeds: [embed], ephemeral: false });
+     }
+
+     // === /rankingcompleto - Genera archivo .txt con todo el ranking ===
+     if (interaction.commandName === "rankingcompleto") {
+         await interaction.deferReply(); // Puede tardar un poco
+
+         const actividadesData = loadIni(actividadesFile);
+         const grafitisData = loadIni(grafitisFile);
+     
+         const guild = interaction.guild;
+         const miembros = await guild.members.fetch();
+     
+         const users = new Map();
+     
+         for (const [id, data] of Object.entries(actividadesData)) {
+             const actividades = parseInt(data.actividades || 0);
+             const graffitis = parseInt(grafitisData[id]?.grafitis || 0);
+             users.set(id, { actividades, graffitis });
+         }
+     
+         for (const [id, data] of Object.entries(grafitisData)) {
+             if (!users.has(id)) {
+                 const actividades = parseInt(actividadesData[id]?.actividades || 0);
+                 const graffitis = parseInt(data.graffitis || 0);
+                 users.set(id, { actividades, graffitis });
+             }
+         }
+     
+         // Ordenar por actividades (de mayor a menor)
+         const rankingCompleto = [...users.entries()]
+             .sort((a, b) => b[1].actividades - a[1].actividades);
+
+         if (rankingCompleto.length === 0) {
+             return interaction.editReply({ content: "❌ No hay actividades registradas aún." });
+         }
+
+         const formatUser = (id) => {
+             const miembro = miembros.get(id);
+             return miembro ? miembro.displayName : `Usuario desconocido (${id})`;
+         };
+
+         // Crear contenido del archivo
+         const fecha = new Date().toLocaleDateString("es-ES", { 
+             day: "2-digit", 
+             month: "2-digit", 
+             year: "numeric",
+             hour: "2-digit",
+             minute: "2-digit"
+         });
+
+         let contenido = `═══════════════════════════════════════════\n`;
+         contenido += `       RANKING COMPLETO - VELMORA CORP\n`;
+         contenido += `       Generado: ${fecha}\n`;
+         contenido += `═══════════════════════════════════════════\n\n`;
+         contenido += `  #  │ NOMBRE                      │ ACTIVIDADES\n`;
+         contenido += `─────┼─────────────────────────────┼─────────────\n`;
+
+         rankingCompleto.forEach(([id, data], index) => {
+             const posicion = String(index + 1).padStart(3, " ");
+             const nombre = formatUser(id).substring(0, 27).padEnd(27, " ");
+             const actividades = String(data.actividades).padStart(5, " ");
+             contenido += ` ${posicion} │ ${nombre} │ ${actividades}\n`;
+         });
+
+         contenido += `─────┴─────────────────────────────┴─────────────\n`;
+         contenido += `\nTotal de miembros: ${rankingCompleto.length}\n`;
+
+         // Crear archivo temporal
+         const nombreArchivo = `ranking_velmora_${Date.now()}.txt`;
+         const rutaArchivo = path.join(__dirname, nombreArchivo);
+         fs.writeFileSync(rutaArchivo, contenido, "utf-8");
+
+         // Enviar archivo
+         const attachment = new AttachmentBuilder(rutaArchivo, { name: "ranking_completo.txt" });
+         
+         await interaction.editReply({ 
+             content: `📊 **Ranking Completo de Velmora Corp**\nTotal: ${rankingCompleto.length} miembros`,
+             files: [attachment] 
+         });
+
+         // Eliminar archivo temporal
+         fs.unlinkSync(rutaArchivo);
      }
 
 
@@ -1274,7 +1348,11 @@ new SlashCommandBuilder()
         
         new SlashCommandBuilder()
     .setName("ranking")
-    .setDescription("Muestra el ranking de los miembros con más actividades ")
+    .setDescription("Muestra el Top 5 de miembros con más actividades"),
+
+        new SlashCommandBuilder()
+    .setName("rankingcompleto")
+    .setDescription("Genera un archivo .txt con el ranking completo de todos los miembros")
             
 
 
